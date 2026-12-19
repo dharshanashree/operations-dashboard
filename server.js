@@ -15,7 +15,13 @@ const files = {
   "/fonts/GeistPixel-Circle.woff2": ["fonts/GeistPixel-Circle.woff2", "font/woff2"]
 };
 
-http.createServer((req, res) => {
+function validDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value;
+}
+
+function createServer() {
+  return http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (req.method !== "GET") {
     res.writeHead(405).end();
@@ -23,10 +29,9 @@ http.createServer((req, res) => {
   }
   if (url.pathname === "/api/usage") {
     const service = url.searchParams.get("service");
-    const start = url.searchParams.get("start") || bounds.start;
-    const end = url.searchParams.get("end") || bounds.end;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) ||
-        !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) ||
+    const start = url.searchParams.get("from") ?? url.searchParams.get("start") ?? bounds.start;
+    const end = url.searchParams.get("to") ?? url.searchParams.get("end") ?? bounds.end;
+    if (!validDate(start) || !validDate(end) ||
         start < bounds.start || end > bounds.end || start > end) {
       res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Choose a valid date range within the dataset." }));
       return;
@@ -49,6 +54,12 @@ http.createServer((req, res) => {
   }
   res.writeHead(200, { "Content-Type": file[1] + "; charset=utf-8" });
   fs.createReadStream(path.join(__dirname, "public", file[0])).pipe(res);
-}).listen(process.env.PORT || 3000, () => {
-  console.log("Open http://localhost:" + (process.env.PORT || 3000));
-});
+  });
+}
+
+if (require.main === module) {
+  createServer().listen(process.env.PORT || 3000, () => {
+    console.log("Open http://localhost:" + (process.env.PORT || 3000));
+  });
+}
+module.exports = { createServer };

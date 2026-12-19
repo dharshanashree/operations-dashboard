@@ -30,6 +30,20 @@ Enter the workspace from the landing page. Overview, Trends, Services and
 Data quality share service and period filters. The default covers the full
 dataset. Choose a preset or enter a custom date range.
 
+Overview shows up to three insights and a daily error-rate chart. Services
+includes health badges, sortable columns, a service search and a daily CSV
+export using the current service, date and search filters.
+
+Health is **Act now** when the selected-period error rate exceeds 5%.
+It is **Watch** when the latest seven-day rate rises more than 50% over
+the preceding seven days, or when selected-period data is incomplete.
+Otherwise it is **OK**. A zero or unknown prior rate cannot produce a
+relative change.
+
+Cost per 1,000 requests is total cost divided by total requests, multiplied
+by 1,000. It is unknown if any selected daily cost is unknown or there are
+no requests.
+
 The landing page uses the CloudFront video specified in the design brief.
 It needs network access to play. A local animated landscape in lavender,
 mauve and copper appears when the video is unavailable. Inter, Bubbledot and Font Awesome are loaded
@@ -56,7 +70,8 @@ rate when the earlier rate is positive.
 `clean.js` contains the cleaning rules. The API at `/api/usage` returns cleaned
 rows, summaries, cleaning counts, warnings and held records. An optional
 `?service=search` filters the rows and summary. Optional `start` and `end`
-parameters accept ISO dates within the source period. Cleaning counts cover
+parameters accept ISO dates within the source period. The API also accepts
+`from` and `to` for inclusive date filtering. Cleaning counts cover
 the entire source file, while the view count reflects the filters.
 
 - The identical payments row on Oct 12 is removed once.

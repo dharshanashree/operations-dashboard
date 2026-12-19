@@ -1,3 +1,11 @@
+function health(rate, recent, prior, missing) {
+  const change = prior > 0 && recent !== null ? (recent / prior - 1) * 100 : null;
+  if (rate !== null && rate > 5) return { label: "Act now", reason: "Error rate above 5%" };
+  if (change !== null && change > 50) return { label: "Watch", reason: "Weekly error rate up over 50%" };
+  if (missing || rate === null) return { label: "Watch", reason: "Incomplete data" };
+  return { label: "OK", reason: "Within thresholds" };
+}
+
 function summarize(rows, comparisonRows = rows, range = {}) {
   const dates = [...new Set(rows.map(r => r.date))].sort();
   const end = range.end || dates.at(-1);
@@ -24,25 +32,54 @@ function summarize(rows, comparisonRows = rows, range = {}) {
   };
   const services = [...new Set(rows.map(r => r.service))].map(name => {
     const all = rows.filter(r => r.service === name);
+    const recentRate = rate(recent.filter(r => r.service === name));
+    const priorRate = rate(prior.filter(r => r.service === name));
+    const missing = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1 -
+      new Set(all.map(r => r.date)).size;
+    const costKnown = all.every(r => r.cost_usd !== null && r.requests !== null);
+    const requests = sumRequests(all);
+    const costPerThousand = costKnown && requests > 0
+      ? all.reduce((sum, r) => sum + r.cost_usd, 0) / requests * 1000 : null;
     return {
-      name, requests: sumRequests(all),
+      name, requests, costPerThousand, missing,
       rate: rate(all), latency: latency(all),
-      recentRate: rate(recent.filter(r => r.service === name)),
-      priorRate: rate(prior.filter(r => r.service === name)),
+      recentRate, priorRate,
+      health: health(rate(all), recentRate, priorRate, missing),
       recentLatency: latency(recent.filter(r => r.service === name)),
       priorLatency: latency(prior.filter(r => r.service === name))
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const worst = services.filter(s => s.rate !== null).sort((a, b) => b.rate - a.rate)[0];
   const slow = services.filter(s => s.latency !== null).sort((a, b) => b.latency - a.latency)[0];
-  const insight = services.filter(s => s.priorRate > 0 && s.recentRate !== null)
+  const increases = services.filter(s => s.priorRate > 0 && s.recentRate !== null)
     .map(s => ({ name: s.name, change: (s.recentRate / s.priorRate - 1) * 100 }))
-    .filter(s => s.change > 0).sort((a, b) => b.change - a.change)[0] || null;
+    .filter(s => s.change > 0).sort((a, b) => b.change - a.change);
+  const insights = increases.map(s => ({
+    type: "trend", text: s.name + " error rate up " + s.change.toFixed(1) + "% vs prior 7 days."
+  }));
+  for (const name of new Set(comparisonRows.map(r => r.service))) {
+    const present = new Set(rows.filter(r => r.service === name).map(r => r.date));
+    const missingDates = [];
+    for (let day = Date.parse(start); day <= Date.parse(end); day += 86400000) {
+      const date = new Date(day).toISOString().slice(0, 10);
+      if (!present.has(date)) missingDates.push(date);
+    }
+    if (missingDates.length) insights.push({
+      type: "gap", text: name + " missing " + missingDates.map(date =>
+        new Date(date + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+      ).join(", ") + "."
+    });
+  }
+  if (slow) insights.push({ type: "latency", text: slow.name + " has the worst daily p95 at " + slow.latency + " ms." });
   return {
     start, end, recentStart, priorStart,
     requests: sumRequests(rows),
     rate: rate(rows), recentRate: rate(recent), priorRate: rate(prior),
-    worst: worst || null, slow: slow || null, services, insight,
+    worst: worst || null, slow: slow || null, services,
+    insights: [...insights.filter(i => i.type === "gap"),
+      ...insights.filter(i => i.type === "trend").slice(0, 1),
+      ...insights.filter(i => i.type === "latency"),
+      ...insights.filter(i => i.type === "trend").slice(1)].slice(0, 3),
     daily: Array.from({ length: Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1 }, (_, i) => {
       const date = new Date(Date.parse(start) + i * 86400000).toISOString().slice(0, 10);
       const day = rows.filter(r => r.date === date);
@@ -51,4 +88,4 @@ function summarize(rows, comparisonRows = rows, range = {}) {
   };
 }
 
-module.exports = { summarize };
+module.exports = { summarize, health };

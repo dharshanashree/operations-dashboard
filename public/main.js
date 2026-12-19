@@ -3,7 +3,8 @@ const num = new Intl.NumberFormat("en-US");
 const pct = n => n == null ? "Unknown" : n.toFixed(2) + "%";
 const ms = n => n == null ? "Unknown" : num.format(n) + " ms";
 let bounds, current = "home", latest = 0, data;
-const titles = { overview: "Overview", trends: "Trends", services: "Services", quality: "Data quality" };
+let sortKey = "name", sortDirection = 1, lastParams = new URLSearchParams();
+const titles = { overview: "Dashboard", trends: "Trends", services: "Services", quality: "Data quality" };
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const themeButton = el("theme-toggle");
 function setTheme(theme) {
@@ -58,9 +59,7 @@ function navigate() {
   el("workspace").hidden = current === "home";
   if (current === "home" && !motion.matches) video.play().catch(() => {});
   else video.pause();
-  document.querySelectorAll("[data-view]").forEach(view => {
-    view.hidden = view.dataset.view !== current || !data?.summary;
-  });
+  showView();
   document.querySelectorAll("nav a:not(.menu-action)").forEach(link => {
     if (link.hash === "#" + current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -69,11 +68,21 @@ function navigate() {
   closeMenu();
   window.scrollTo(0, 0);
 }
+function showView() {
+  document.querySelectorAll("[data-view]").forEach(view => {
+    view.hidden = view.dataset.view !== current || !data?.summary;
+  });
+}
 function landingStats(result) {
   const s = result.summary;
   if (!s) return;
   el("home-trust").textContent = result.services.length + " services · " +
     (Math.round((Date.parse(result.bounds.end) - Date.parse(result.bounds.start)) / 86400000) + 1) + " days";
+  el("stat-latency-name").textContent = s.slow?.name || "Unknown service";
+  const c = result.cleaning;
+  el("landing-quality").textContent = "Data quality · " + c.input + " rows in · " +
+    c.duplicates + (c.duplicates === 1 ? " duplicate removed · " : " duplicates removed · ") +
+    c.held + (c.held === 1 ? " record held back" : " records held back");
   const values = [
     ["stat-requests", s.requests / 1000000, 1, "M"],
     ["stat-rate", s.rate, 2, "%"],
@@ -163,28 +172,84 @@ function render(result) {
   el("worst-trend").textContent = s.worst ? change(s.worst.recentRate, s.worst.priorRate, "pp") : "";
   el("slow").textContent = s.slow ? s.slow.name + " · " + ms(s.slow.latency) : "Unknown";
   el("slow-trend").textContent = s.slow ? change(s.slow.recentLatency, s.slow.priorLatency, "ms") : "";
-  el("insight").hidden = !s.insight;
-  if (s.insight) el("insight").textContent = "✦  Watch " + s.insight.name + " · Error rate up " +
-    s.insight.change.toFixed(1) + "% over the prior 7 days.";
+  el("insights").hidden = !s.insights.length;
+  el("insight-list").replaceChildren(...s.insights.map(item => {
+    const li = document.createElement("li");
+    li.textContent = item.text;
+    return li;
+  }));
   document.querySelectorAll(".requests").forEach(node => node.textContent = num.format(s.requests) + " requests");
   chart(s.daily, "overview-chart");
   chart(s.daily, "trend-chart");
   el("weekly").textContent = "Last 7 days " + pct(s.recentRate) + " · Previous 7 days " + pct(s.priorRate);
-  el("service-rows").replaceChildren(...s.services.map(service => {
+  renderTable();
+}
+function visibleServices() {
+  const query = el("table-search").value.trim().toLowerCase();
+  return (data?.summary?.services || []).filter(s => s.name.toLowerCase().includes(query))
+    .sort((a, b) => {
+      const x = a[sortKey], y = b[sortKey];
+      if (x == null) return y == null ? 0 : 1;
+      if (y == null) return -1;
+      return sortDirection * (typeof x === "string" ? x.localeCompare(y) : x - y);
+    });
+}
+function renderTable() {
+  const services = visibleServices();
+  el("table-empty").hidden = services.length > 0;
+  el("export").disabled = services.length === 0;
+  document.querySelectorAll("[data-sort]").forEach(button => {
+    const th = button.parentElement;
+    if (button.dataset.sort === sortKey) th.setAttribute("aria-sort", sortDirection === 1 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  });
+  el("service-rows").replaceChildren(...services.map(service => {
     const tr = document.createElement("tr");
-    for (const value of [service.name, num.format(service.requests), pct(service.rate), ms(service.latency)]) {
+    const cost = service.costPerThousand == null ? "Unknown" : "$" + service.costPerThousand.toFixed(2);
+    for (const value of [service.name, null, num.format(service.requests), pct(service.rate), ms(service.latency), cost]) {
       const td = document.createElement("td");
-      td.textContent = value;
+      if (value === null) {
+        const badge = document.createElement("span");
+        badge.className = "health-badge " + service.health.label.toLowerCase().replace(" ", "-");
+        badge.textContent = service.health.label;
+        badge.title = service.health.reason;
+        td.append(badge);
+      } else td.textContent = value;
       tr.append(td);
     }
     return tr;
   }));
 }
+el("table-search").addEventListener("input", renderTable);
+document.querySelectorAll("[data-sort]").forEach(button => button.addEventListener("click", () => {
+  const key = button.dataset.sort;
+  sortDirection = key === sortKey ? -sortDirection : key === "name" ? 1 : -1;
+  sortKey = key;
+  renderTable();
+}));
+el("export").addEventListener("click", () => {
+  const names = new Set(visibleServices().map(s => s.name));
+  const rows = (data?.rows || []).filter(r => names.has(r.service));
+  const fields = ["date", "service", "region", "requests", "errors", "p95_ms", "cost_usd"];
+  const quote = value => '"' + String(value ?? "").replaceAll('"', '""') + '"';
+  const csv = [fields.join(","), ...rows.map(row => fields.map(key => quote(row[key])).join(","))].join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "pulseboard-usage.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 async function load(params = new URLSearchParams()) {
   const id = ++latest;
+  lastParams = new URLSearchParams(params);
+  el("loading").hidden = false;
+  el("loading").textContent = "Loading...";
+  el("error-box").hidden = true;
+  el("workspace").setAttribute("aria-busy", "true");
   try {
     const response = await fetch("/api/usage?" + params);
-    if (!response.ok) throw new Error("Could not load this date range.");
+    if (!response.ok) throw new Error("Request failed");
     const result = await response.json();
     if (id !== latest) return;
     data = result;
@@ -200,12 +265,28 @@ async function load(params = new URLSearchParams()) {
       el("to").value = bounds.end;
     }
     render(result);
-    el("error").textContent = result.summary ? "" : "No records in this selection. Choose another period or service.";
-    navigate();
+    if (!result.summary) {
+      el("error").textContent = "No records in this selection. Choose another period or service.";
+      el("error-box").hidden = false;
+      el("retry").hidden = true;
+    }
+    showView();
   } catch (error) {
-    if (id === latest) el("error").textContent = error.message;
+    if (id === latest) {
+      data = null;
+      showView();
+      el("error").textContent = "We couldn’t load usage data. Please try again.";
+      el("error-box").hidden = false;
+      el("retry").hidden = false;
+    }
+  } finally {
+    if (id === latest) {
+      el("loading").hidden = true;
+      el("workspace").setAttribute("aria-busy", "false");
+    }
   }
 }
+el("retry").addEventListener("click", () => load(lastParams));
 function applyFilters() {
   if (!bounds) return;
   const params = new URLSearchParams();
@@ -215,14 +296,16 @@ function applyFilters() {
     const start = el("from").value, end = el("to").value;
     if (!start || !end || start > end) {
       el("error").textContent = "Choose a start date on or before the end date.";
+      el("error-box").hidden = false;
+      el("retry").hidden = true;
       return;
     }
-    params.set("start", start);
-    params.set("end", end);
+    params.set("from", start);
+    params.set("to", end);
   } else if (range !== "all") {
     const start = new Date(Date.parse(bounds.end) - (Number(range) - 1) * 86400000).toISOString().slice(0, 10);
-    params.set("start", start < bounds.start ? bounds.start : start);
-    params.set("end", bounds.end);
+    params.set("from", start < bounds.start ? bounds.start : start);
+    params.set("to", bounds.end);
   }
   load(params);
 }

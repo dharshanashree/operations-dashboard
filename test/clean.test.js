@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { cleanRows } = require("../clean");
-const { summarize } = require("../metrics");
+const { summarize, health } = require("../metrics");
 
 const row = {
   date: "2026-10-01", service: "auth-api", region: "ap-south-1",
@@ -52,4 +52,16 @@ test("calculates a weighted error rate and ignores unknown latency", () => {
   ]);
   assert.ok(Math.abs(result.rate - 1.4) < 1e-10);
   assert.equal(result.slow.latency, 20);
+});
+
+test("health thresholds prioritize high error rates and incomplete data", () => {
+  assert.equal(health(6, 1, 1, 0).label, "Act now");
+  assert.equal(health(2, 3, 1, 0).label, "Watch");
+  assert.equal(health(1, 1, 1, 1).label, "Watch");
+  assert.equal(health(1, 1, 1, 0).label, "OK");
+});
+
+test("unknown daily cost keeps service cost per thousand unknown", () => {
+  const result = summarize([row, { ...row, date: "2026-10-02", cost_usd: null }]);
+  assert.equal(result.services[0].costPerThousand, null);
 });
