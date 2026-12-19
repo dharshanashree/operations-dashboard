@@ -50,11 +50,12 @@ h1, h2, h3, p { margin: 0; }
 .bg { z-index: -1; overflow: hidden; background: #000; }
 .bg-video { object-fit: cover; pointer-events: none; z-index: 1; visibility: hidden; }
 .bg.video-ready .bg-video { visibility: visible; }
-.wave-fallback { z-index: 0; background: radial-gradient(ellipse at 15% 80%, #202126, #050505 65%); animation: waveDrift 16s ease-in-out infinite alternate; }
-.video-shade { z-index: 2; background: rgba(0, 0, 0, .42); }
+.wave-fallback { z-index: 0; background: #151018; }
+.color-waves { transform-origin: center; animation: waveDrift 18s ease-in-out infinite alternate; }
+.video-shade { z-index: 2; background: rgba(22, 13, 25, .16); }
 .bg.video-ready .wave-fallback { visibility: hidden; }
-.bg:not(.video-ready) .video-shade { background: radial-gradient(ellipse at center, #000b 0%, #0004 38%, transparent 75%); }
-@keyframes waveDrift { from { transform: scale(1.08) translateX(-1%); } to { transform: scale(1.14) translateX(1%); } }
+.bg:not(.video-ready) .video-shade { background: radial-gradient(ellipse at center, #130b192b 0%, transparent 65%); }
+@keyframes waveDrift { from { transform: scale(1.02) translateX(-.5%); } to { transform: scale(1.06) translateX(.5%); } }
 .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; width: 100%; max-width: 900px; min-height: 0; }
 .trust { --trust-size: clamp(36px, 4.5vw, 42px); display: inline-flex; align-items: center; margin-bottom: clamp(16px, 2.5vh, 26px); }
 .avatars { display: flex; }

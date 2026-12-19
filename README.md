@@ -31,8 +31,8 @@ Data quality share service and period filters. The default covers the full
 dataset. Choose a preset or enter a custom date range.
 
 The landing page uses the CloudFront video specified in the design brief.
-It needs network access to play. A local animated monochrome wave appears
-when the video is unavailable. Inter, Bubbledot and Font Awesome are loaded
+It needs network access to play. A local animated landscape in lavender,
+mauve and copper appears when the video is unavailable. Inter, Bubbledot and Font Awesome are loaded
 from the specified CDNs. Geist Pixel Circle is bundled as the display font
 fallback, with its license in `public/fonts/OFL.txt`.
 

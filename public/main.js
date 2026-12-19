@@ -26,23 +26,6 @@ motion.addEventListener("change", () => {
   if (motion.matches) video.pause();
   else if (current === "home") video.play().catch(() => {});
 });
-// A local monochrome wave keeps the backdrop useful when the video is unavailable.
-const wave = document.querySelector(".wave-fallback");
-for (let line = 0; line < 80; line++) {
-  let d = "";
-  for (let x = -60; x <= 1500; x += 12) {
-    const y = 610 - x * .23 + line * 3.4 +
-      Math.sin(x / 210 + line / 31) * (90 + line * .65);
-    d += (x === -60 ? "M" : "L") + x + " " + y.toFixed(1);
-  }
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", d);
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", "#c4c4c8");
-  path.setAttribute("stroke-opacity", String(.12 + .24 * Math.sin(line / 79 * Math.PI)));
-  path.setAttribute("stroke-width", "1");
-  wave.append(path);
-}
 function closeMenu() {
   el("menu-overlay").hidden = true;
   el("menu-toggle").setAttribute("aria-expanded", "false");

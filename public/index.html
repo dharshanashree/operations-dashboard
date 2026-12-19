@@ -42,7 +42,45 @@
   <main class="container">
     <section id="home" class="landing">
       <div class="bg" aria-hidden="true">
-        <svg class="wave-fallback" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"></svg>
+        <svg class="wave-fallback" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1">
+              <stop stop-color="#55546d"/><stop offset=".32" stop-color="#99909a"/>
+              <stop offset=".53" stop-color="#a06566"/><stop offset=".75" stop-color="#49303e"/>
+              <stop offset="1" stop-color="#09090b"/>
+            </linearGradient>
+            <linearGradient id="ridge" x2="0" y2="1">
+              <stop stop-color="#754665"/><stop offset=".16" stop-color="#28172a"/>
+              <stop offset=".38" stop-color="#100b11"/><stop offset="1" stop-color="#080809"/>
+            </linearGradient>
+            <linearGradient id="foreground" x2=".15" y2="1">
+              <stop stop-color="#b57462"/><stop offset=".18" stop-color="#74414a"/>
+              <stop offset=".48" stop-color="#261b24"/><stop offset=".8" stop-color="#09090b"/>
+            </linearGradient>
+            <linearGradient id="fade-code" x2="0" y2="1">
+              <stop stop-color="white" stop-opacity=".48"/><stop offset=".58" stop-color="white" stop-opacity=".3"/>
+              <stop offset="1" stop-color="white" stop-opacity="0"/>
+            </linearGradient>
+            <mask id="code-mask"><rect width="1440" height="470" fill="url(#fade-code)"/></mask>
+            <pattern id="digits" width="145" height="54" patternUnits="userSpaceOnUse">
+              <g fill="#e0d8dc" font-family="monospace" font-size="11" letter-spacing="2">
+                <text x="0" y="14">08 0 880 00 8 0</text><text x="-18" y="36">0 8088 0 00 8 8</text>
+                <text x="9" y="58">88 00 0 8808 0</text>
+              </g>
+            </pattern>
+            <filter id="soft-wave" x="-15%" y="-30%" width="130%" height="160%"><feGaussianBlur stdDeviation="13"/></filter>
+            <filter id="grain" x="0" y="0" width="100%" height="100%">
+              <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" stitchTiles="stitch"/>
+            </filter>
+          </defs>
+          <rect width="1440" height="900" fill="url(#sky)"/>
+          <rect width="1440" height="470" fill="url(#digits)" mask="url(#code-mask)"/>
+          <g class="color-waves" filter="url(#soft-wave)">
+            <path d="M-80 410 C160 470 350 325 575 305 S970 380 1150 392 S1370 360 1520 380 L1520 920 H-80Z" fill="url(#ridge)"/>
+            <path d="M-80 570 C150 535 380 610 620 645 S1050 620 1250 565 S1440 540 1520 535 L1520 940 H-80Z" fill="url(#foreground)"/>
+          </g>
+          <rect width="1440" height="900" filter="url(#grain)" opacity=".24" style="mix-blend-mode:soft-light"/>
+        </svg>
         <video class="bg-video" autoplay muted loop playsinline>
           <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4" type="video/mp4">
         </video>
